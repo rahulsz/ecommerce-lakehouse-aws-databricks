@@ -6,7 +6,8 @@ tables:
     watermark_column: updated_at
     load_type: cdc
     lookback_days: 3
-    max_quarantine_pct: 10.0
+    # Demo mini-batch (~5 rows/day); production pipelines typically enforce 2.0-5.0%
+    max_quarantine_pct: 30.0
     required_not_null: [order_id, customer_id, order_ts, total_amount]
     positive_columns: [total_amount]
     allowed_values:
@@ -20,7 +21,8 @@ tables:
     watermark_column: updated_at
     load_type: cdc
     lookback_days: 3
-    max_quarantine_pct: 10.0
+    # Demo mini-batch (~4 rows/day); production pipelines typically enforce 2.0-5.0%
+    max_quarantine_pct: 30.0
     required_not_null: [payment_id, order_id, payment_ts, amount]
     positive_columns: [amount]
     allowed_values:
