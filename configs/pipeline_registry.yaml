@@ -1,0 +1,55 @@
+tables:
+  orders:
+    domain: sales
+    source_format: json
+    primary_keys: [order_id]
+    watermark_column: updated_at
+    load_type: cdc
+    lookback_days: 3
+    max_quarantine_pct: 10.0
+    required_not_null: [order_id, customer_id, order_ts, total_amount]
+    positive_columns: [total_amount]
+    allowed_values:
+      order_status: [PLACED, CONFIRMED, SHIPPED, DELIVERED, CANCELLED]
+    amount_reconcile_column: total_amount
+
+  payments:
+    domain: finance
+    source_format: json
+    primary_keys: [payment_id]
+    watermark_column: updated_at
+    load_type: cdc
+    lookback_days: 3
+    max_quarantine_pct: 10.0
+    required_not_null: [payment_id, order_id, payment_ts, amount]
+    positive_columns: [amount]
+    allowed_values:
+      payment_status: [AUTHORIZED, CAPTURED, REFUNDED, FAILED]
+    amount_reconcile_column: amount
+
+  customers:
+    domain: crm
+    source_format: json
+    primary_keys: [customer_id]
+    watermark_column: updated_at
+    load_type: scd2
+    tracked_columns: [full_name, email_hash, loyalty_tier, city, state]
+    lookback_days: 3
+    max_quarantine_pct: 10.0
+    required_not_null: [customer_id, full_name, loyalty_tier]
+    positive_columns: []
+    allowed_values:
+      loyalty_tier: [BRONZE, SILVER, GOLD, PLATINUM]
+
+  products:
+    domain: catalog
+    source_format: json
+    primary_keys: [product_id]
+    watermark_column: updated_at
+    load_type: scd2
+    tracked_columns: [product_name, category, unit_price, is_active]
+    lookback_days: 3
+    max_quarantine_pct: 10.0
+    required_not_null: [product_id, product_name, category, unit_price]
+    positive_columns: [unit_price]
+    allowed_values: {}

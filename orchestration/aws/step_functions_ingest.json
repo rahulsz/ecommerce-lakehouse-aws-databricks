@@ -1,0 +1,63 @@
+{
+  "Comment": "Serverless AWS Ingestion Workflow: Validate S3 Landing -> Glue Catalog -> Databricks Medallion -> SNS Alert",
+  "StartAt": "RunRawGlueCrawler",
+  "States": {
+    "RunRawGlueCrawler": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+      "Parameters": {
+        "Name": "ecommerce-raw-s3-crawler"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Glue.CrawlerRunningException", "States.TaskFailed"],
+          "IntervalSeconds": 30,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyPipelineFailure"
+        }
+      ],
+      "Next": "TriggerDatabricksMedallionJob"
+    },
+    "TriggerDatabricksMedallionJob": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::http:invoke",
+      "Parameters": {
+        "ApiEndpoint": "https://${DatabricksHost}/api/2.1/jobs/run-now",
+        "Method": "POST",
+        "Authentication": {
+          "ConnectionArn": "${DatabricksConnectionArn}"
+        },
+        "RequestBody": {
+          "job_id.$": "$.databricks_job_id",
+          "job_parameters": {
+            "batch_date.$": "$.batch_date",
+            "batch_id.$": "$$.Execution.Id"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyPipelineFailure"
+        }
+      ],
+      "End": true
+    },
+    "NotifyPipelineFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsSnsTopicArn}",
+        "Subject": "E-Commerce Lakehouse Ingestion Failure",
+        "Message.$": "States.Format('Execution {} failed: {}', $$.Execution.Id, $.Cause)"
+      },
+      "End": true
+    }
+  }
+}
